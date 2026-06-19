@@ -1,0 +1,6 @@
+# Store LF in the repository; check out CRLF in the working tree (Windows-friendly).
+* text=auto eol=crlf
+
+# Must stay LF (Linux shell scripts and Makefile recipes).
+*.sh text eol=lf
+Makefile text eol=lf
