@@ -2,7 +2,7 @@ import asyncio
 from typing import Any
 
 import httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 
 class ArticError(Exception):
@@ -14,7 +14,7 @@ class ArtworkNotFoundError(ArticError):
 
 
 class ArtworkUnavailableError(ArticError):
-    """The upstream API is unreachable or failing (timeout / 5xx)."""
+    """The upstream API is unreachable, failing, or returning garbage."""
 
 
 class ArtworkRateLimitedError(ArticError):
@@ -49,7 +49,18 @@ class ArtworkSearchResult(BaseModel):
     pagination: Pagination
 
 
+def _validate[T: BaseModel](model: type[T], data: Any) -> T:
+    try:
+        return model.model_validate(data)
+    except ValidationError as exc:
+        raise ArtworkUnavailableError(
+            "malformed response from Art Institute API"
+        ) from exc
+
+
 def _parse_retry_after(response: httpx.Response) -> float | None:
+    # Only the delta-seconds form is handled; the Art Institute API uses integer
+    # seconds, so the HTTP-date form is intentionally ignored.
     value = response.headers.get("Retry-After")
     if value is None:
         return None
@@ -81,7 +92,10 @@ class ArticClient:
 
     async def get_artwork(self, artwork_id: int) -> Artwork:
         payload = await self._get(f"/artworks/{artwork_id}", {"fields": self.FIELDS})
-        return Artwork.model_validate(payload["data"])
+        data = payload.get("data")
+        if data is None:
+            raise ArtworkUnavailableError(f"missing 'data' for artwork {artwork_id}")
+        return _validate(Artwork, data)
 
     async def exists(self, artwork_id: int) -> bool:
         try:
@@ -97,7 +111,7 @@ class ArticClient:
             "/artworks/search",
             {"q": query, "page": page, "limit": limit, "fields": self.FIELDS},
         )
-        return ArtworkSearchResult.model_validate(payload)
+        return _validate(ArtworkSearchResult, payload)
 
     async def _get(self, path: str, params: dict[str, object]) -> dict[str, Any]:
         for attempt in range(self._retries + 1):
@@ -121,10 +135,15 @@ class ArticClient:
                 await asyncio.sleep(self._backoff * (attempt + 1))
                 continue
 
+            # Any other non-2xx (an unexpected 4xx) is folded to "unavailable":
+            # our ids and queries are controlled, so a client error is not expected.
             try:
                 response.raise_for_status()
             except httpx.HTTPStatusError as exc:
                 raise ArtworkUnavailableError(str(exc)) from exc
-            return response.json()
+            try:
+                return response.json()
+            except ValueError as exc:
+                raise ArtworkUnavailableError(f"invalid JSON from {path}") from exc
 
-        raise ArtworkUnavailableError("exhausted retries")
+        raise ArtworkUnavailableError("exhausted retries")  # defensive; unreachable

@@ -138,3 +138,24 @@ async def test_search_parses_results():
     assert isinstance(result, ArtworkSearchResult)
     assert result.pagination.total == 2
     assert [artwork.id for artwork in result.data] == [27992, 123]
+
+
+async def test_get_artwork_invalid_json_raises_unavailable():
+    handler = _responder(httpx.Response(200, content=b"not json"))
+    async with make_client(handler) as client:
+        with pytest.raises(ArtworkUnavailableError):
+            await client.get_artwork(27992)
+
+
+async def test_get_artwork_missing_data_raises_unavailable():
+    handler = _responder(httpx.Response(200, json={}))
+    async with make_client(handler) as client:
+        with pytest.raises(ArtworkUnavailableError):
+            await client.get_artwork(27992)
+
+
+async def test_search_malformed_payload_raises_unavailable():
+    handler = _responder(httpx.Response(200, json={"data": []}))
+    async with make_client(handler) as client:
+        with pytest.raises(ArtworkUnavailableError):
+            await client.search("seurat")
