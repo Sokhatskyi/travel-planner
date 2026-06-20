@@ -26,3 +26,8 @@ class Project(TimestampMixin, Base):
         lazy="selectin",
         order_by="Place.created_at",
     )
+
+    @property
+    def is_completed(self) -> bool:
+        """A project is completed once it has places and all are visited."""
+        return bool(self.places) and all(place.is_visited for place in self.places)
