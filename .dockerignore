@@ -15,4 +15,6 @@ task.html
 task_files/
 docs/
 tests/
+postman/
 *.md
+*.log
