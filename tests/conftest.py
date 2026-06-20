@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 import httpx
 import pytest
 import pytest_asyncio
@@ -46,14 +48,30 @@ def fake_artwork():
     return FakeArtworkService()
 
 
-@pytest_asyncio.fixture
-async def client(db_session, fake_artwork):
+@asynccontextmanager
+async def _build_client(db_session, fake_artwork, auth):
     async def override_get_db():
         yield db_session
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_artwork_service] = lambda: fake_artwork
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://test", auth=auth
+    ) as http:
         yield http
     app.dependency_overrides.clear()
+
+
+@pytest_asyncio.fixture
+async def client(db_session, fake_artwork):
+    settings = get_settings()
+    auth = (settings.BASIC_AUTH_USERNAME, settings.BASIC_AUTH_PASSWORD)
+    async with _build_client(db_session, fake_artwork, auth) as http:
+        yield http
+
+
+@pytest_asyncio.fixture
+async def anon_client(db_session, fake_artwork):
+    async with _build_client(db_session, fake_artwork, None) as http:
+        yield http
