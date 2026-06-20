@@ -10,7 +10,7 @@ from app.clients.artic import (
     ArtworkNotFoundError,
     ArtworkUnavailableError,
 )
-from app.services.artwork_service import ArtworkService
+from app.services.artwork import ArtworkService
 
 ARTWORK_DATA = {
     "id": 27992,
