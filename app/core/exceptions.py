@@ -1,5 +1,7 @@
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.clients.artic import (
     ArtworkNotFoundError,
@@ -67,3 +69,21 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(ArtworkUnavailableError)
     async def _unavailable(request: Request, exc: ArtworkUnavailableError):
         return _error(502, "upstream_unavailable", "Art Institute API is unavailable")
+
+    # Normalize framework errors into the same {error, detail} envelope.
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_exception(request: Request, exc: StarletteHTTPException):
+        return _error(
+            exc.status_code,
+            "http_error",
+            str(exc.detail),
+            getattr(exc, "headers", None),
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(request: Request, exc: RequestValidationError):
+        detail = "; ".join(
+            f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}"
+            for err in exc.errors()
+        )
+        return _error(422, "validation_error", detail or "request validation failed")

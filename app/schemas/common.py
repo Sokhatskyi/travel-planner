@@ -17,3 +17,9 @@ class Page[T](BaseModel):
 class ErrorResponse(BaseModel):
     error: str
     detail: str
+
+
+# Documents the error contract in the generated OpenAPI schema.
+ERROR_RESPONSES: dict[int | str, dict[str, type[ErrorResponse]]] = {
+    code: {"model": ErrorResponse} for code in (401, 404, 409, 422, 502, 503)
+}
