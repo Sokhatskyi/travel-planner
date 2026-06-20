@@ -1,6 +1,11 @@
 from collections.abc import Iterable
 
-from app.clients.artic import Artwork, ArtworkNotFoundError
+from app.clients.artic import (
+    Artwork,
+    ArtworkNotFoundError,
+    ArtworkSearchResult,
+    Pagination,
+)
 
 
 class FakeArtworkService:
@@ -29,3 +34,18 @@ class FakeArtworkService:
         except ArtworkNotFoundError:
             return False
         return True
+
+    async def search(
+        self, query: str, *, page: int = 1, limit: int = 10
+    ) -> ArtworkSearchResult:
+        data = [await self.get_artwork(1), await self.get_artwork(2)]
+        return ArtworkSearchResult(
+            data=data,
+            pagination=Pagination(
+                total=2,
+                limit=limit,
+                offset=(page - 1) * limit,
+                total_pages=1,
+                current_page=page,
+            ),
+        )
