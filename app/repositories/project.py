@@ -1,9 +1,9 @@
 from collections.abc import Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Project
+from app.models import Place, Project
 
 
 class ProjectRepository:
@@ -29,12 +29,35 @@ class ProjectRepository:
         await self._session.delete(project)
         await self._session.flush()
 
-    async def list(self, *, limit: int, offset: int) -> tuple[Sequence[Project], int]:
-        total = await self._session.scalar(select(func.count()).select_from(Project))
-        rows = await self._session.scalars(
+    async def list(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        search: str | None = None,
+        completed: bool | None = None,
+    ) -> tuple[Sequence[Project], int]:
+        conditions = []
+        if search:
+            conditions.append(Project.name.ilike(f"%{search}%"))
+        if completed is not None:
+            has_places = select(Place.id).where(Place.project_id == Project.id).exists()
+            has_unvisited = (
+                select(Place.id)
+                .where(Place.project_id == Project.id, Place.is_visited.is_(False))
+                .exists()
+            )
+            is_done = and_(has_places, ~has_unvisited)
+            conditions.append(is_done if completed else ~is_done)
+
+        count_query = select(func.count()).select_from(Project).where(*conditions)
+        list_query = (
             select(Project)
+            .where(*conditions)
             .order_by(Project.created_at.desc())
             .limit(limit)
             .offset(offset)
         )
+        total = await self._session.scalar(count_query)
+        rows = await self._session.scalars(list_query)
         return rows.all(), total or 0

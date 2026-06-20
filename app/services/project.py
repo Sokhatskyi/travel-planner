@@ -31,8 +31,17 @@ class ProjectService:
             raise ProjectNotFoundError(project_id)
         return project
 
-    async def list(self, *, limit: int, offset: int) -> tuple[Sequence[Project], int]:
-        return await self._projects.list(limit=limit, offset=offset)
+    async def list(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        search: str | None = None,
+        completed: bool | None = None,
+    ) -> tuple[Sequence[Project], int]:
+        return await self._projects.list(
+            limit=limit, offset=offset, search=search, completed=completed
+        )
 
     async def create(
         self,

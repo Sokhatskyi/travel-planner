@@ -73,12 +73,17 @@ class PlaceService:
         self._places = PlaceRepository(session)
 
     async def list_for_project(
-        self, project_id: int, *, limit: int, offset: int
+        self,
+        project_id: int,
+        *,
+        limit: int,
+        offset: int,
+        visited: bool | None = None,
     ) -> tuple[Sequence[Place], int]:
         if await self._projects.get(project_id) is None:
             raise ProjectNotFoundError(project_id)
         return await self._places.list_for_project(
-            project_id, limit=limit, offset=offset
+            project_id, limit=limit, offset=offset, visited=visited
         )
 
     async def get(self, project_id: int, place_id: int) -> Place:

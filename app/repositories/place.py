@@ -18,18 +18,25 @@ class PlaceRepository:
         await self._session.flush()
 
     async def list_for_project(
-        self, project_id: int, *, limit: int, offset: int
+        self,
+        project_id: int,
+        *,
+        limit: int,
+        offset: int,
+        visited: bool | None = None,
     ) -> tuple[Sequence[Place], int]:
-        total = await self._session.scalar(
-            select(func.count())
-            .select_from(Place)
-            .where(Place.project_id == project_id)
-        )
-        rows = await self._session.scalars(
+        conditions = [Place.project_id == project_id]
+        if visited is not None:
+            conditions.append(Place.is_visited.is_(visited))
+
+        count_query = select(func.count()).select_from(Place).where(*conditions)
+        list_query = (
             select(Place)
-            .where(Place.project_id == project_id)
+            .where(*conditions)
             .order_by(Place.created_at)
             .limit(limit)
             .offset(offset)
         )
+        total = await self._session.scalar(count_query)
+        rows = await self._session.scalars(list_query)
         return rows.all(), total or 0

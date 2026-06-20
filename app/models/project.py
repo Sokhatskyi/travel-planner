@@ -28,6 +28,14 @@ class Project(TimestampMixin, Base):
     )
 
     @property
+    def places_count(self) -> int:
+        return len(self.places)
+
+    @property
+    def visited_count(self) -> int:
+        return sum(1 for place in self.places if place.is_visited)
+
+    @property
     def is_completed(self) -> bool:
         """A project is completed once it has places and all are visited."""
         return bool(self.places) and all(place.is_visited for place in self.places)
