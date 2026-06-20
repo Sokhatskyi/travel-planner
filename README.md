@@ -92,7 +92,7 @@ Configured via `.env` (see `.env.example`).
 | `ARTIC_HTTP_TIMEOUT` | `10.0` | Upstream HTTP timeout (seconds) |
 | `CACHE_TTL_SECONDS` | `300` | TTL for cached artwork lookups |
 | `BASIC_AUTH_USERNAME` | `admin` | Basic auth username (write endpoints) |
-| `BASIC_AUTH_PASSWORD` | `change-me` | Basic auth password |
+| `BASIC_AUTH_PASSWORD` | **required** | Basic auth password (no default — must be set) |
 | `AUTH_ENABLED_FOR_READS` | `false` | Also require auth on read endpoints |
 
 ## Running tests
