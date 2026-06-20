@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clients.artic import ArtworkNotFoundError
@@ -95,12 +96,17 @@ class PlaceService:
     async def add_places(
         self, project_id: int, places: Sequence[NewPlace]
     ) -> list[Place]:
+        # Confirm the project exists before any upstream call, so a missing
+        # project returns 404 rather than a 422 from artwork validation.
+        if await self._projects.get(project_id) is None:
+            raise ProjectNotFoundError(project_id)
+
         deduped = dedupe(places)
         # Validate existence (network) before locking the project row.
         resolved = await resolve_places(self._artwork, deduped)
 
         project = await self._projects.get_for_update(project_id)
-        if project is None:
+        if project is None:  # deleted between the existence check and the lock
             raise ProjectNotFoundError(project_id)
 
         existing_ids = {place.artwork_id for place in project.places}
@@ -111,7 +117,13 @@ class PlaceService:
             raise PlaceLimitExceededError(MAX_PLACES_PER_PROJECT)
 
         project.places.extend(resolved)
-        await self._session.flush()
+        try:
+            await self._session.flush()
+        except IntegrityError as exc:
+            # Defense in depth: the unique constraint is the real guarantee if a
+            # concurrent insert ever slips past the pre-check.
+            await self._session.rollback()
+            raise DuplicatePlaceError() from exc
         await self._session.commit()
         return resolved
 

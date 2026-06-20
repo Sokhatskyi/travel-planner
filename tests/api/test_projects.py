@@ -100,6 +100,18 @@ async def test_delete_project_204(client):
     assert (await client.get(f"{BASE}/{project_id}")).status_code == 404
 
 
+async def test_patch_name_null_422(client):
+    created = await client.post(BASE, json={"name": "Keep"})
+    project_id = created.json()["id"]
+    resp = await client.patch(f"{BASE}/{project_id}", json={"name": None})
+    assert resp.status_code == 422
+
+
+async def test_create_description_too_long_422(client):
+    resp = await client.post(BASE, json={"name": "X", "description": "a" * 4001})
+    assert resp.status_code == 422
+
+
 async def test_delete_blocked_when_visited_409(client):
     created = await client.post(
         BASE, json={"name": "Trip", "places": [{"external_id": 5}]}

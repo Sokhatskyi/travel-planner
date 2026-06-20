@@ -60,6 +60,26 @@ async def test_add_to_missing_project_404(client):
     assert resp.json()["error"] == "project_not_found"
 
 
+async def test_add_to_missing_project_with_bad_artwork_still_404(client, fake_artwork):
+    # Project existence is checked before artwork validation, so a missing
+    # project wins over the unknown-artwork 422.
+    fake_artwork.missing.add(404404)
+    resp = await client.post(
+        places_url(999999), json={"places": [{"external_id": 404404}]}
+    )
+    assert resp.status_code == 404
+    assert resp.json()["error"] == "project_not_found"
+
+
+async def test_notes_too_long_422(client):
+    project = await create_project(client, places=[{"external_id": 3}])
+    place_id = project["places"][0]["id"]
+    resp = await client.patch(
+        f"{places_url(project['id'])}/{place_id}", json={"notes": "a" * 2001}
+    )
+    assert resp.status_code == 422
+
+
 async def test_add_empty_batch_422(client):
     project = await create_project(client)
     resp = await client.post(places_url(project["id"]), json={"places": []})

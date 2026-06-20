@@ -1,13 +1,16 @@
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+NotesStr = Annotated[str, StringConstraints(max_length=2000)]
 
 
 class PlaceCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     external_id: int = Field(gt=0, description="Art Institute of Chicago artwork id")
-    notes: str | None = None
+    notes: NotesStr | None = None
 
 
 class PlaceBatchCreate(BaseModel):
@@ -19,7 +22,7 @@ class PlaceBatchCreate(BaseModel):
 class PlaceUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    notes: str | None = None
+    notes: NotesStr | None = None
     visited: bool | None = None
 
 

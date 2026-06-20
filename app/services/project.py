@@ -1,12 +1,14 @@
 from collections.abc import Sequence
 from datetime import date
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Project
 from app.repositories.project import ProjectRepository
 from app.services.artwork import ArtworkService
 from app.services.exceptions import (
+    DuplicatePlaceError,
     PlaceLimitExceededError,
     ProjectHasVisitedPlacesError,
     ProjectNotFoundError,
@@ -59,7 +61,11 @@ class ProjectService:
 
         project = Project(name=name, description=description, start_date=start_date)
         project.places.extend(resolved)
-        await self._projects.add(project)
+        try:
+            await self._projects.add(project)
+        except IntegrityError as exc:
+            await self._session.rollback()
+            raise DuplicatePlaceError() from exc
         await self._session.commit()
         # Load `places` explicitly: a freshly added (not queried) object would
         # otherwise lazy-load the collection on access -> MissingGreenlet.

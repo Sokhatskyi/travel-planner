@@ -44,3 +44,22 @@ def test_expired_entry_is_evicted():
     clock.now = 2.0
     cache.get("k")
     assert "k" not in cache._store
+
+
+def test_maxsize_evicts_oldest_entry():
+    cache = TTLCache(ttl=100, maxsize=2)
+    cache.set("a", 1)
+    cache.set("b", 2)
+    cache.set("c", 3)  # over capacity -> evicts "a"
+    assert cache.get("a") is None
+    assert cache.get("b") == 2
+    assert cache.get("c") == 3
+
+
+def test_updating_existing_key_does_not_evict():
+    cache = TTLCache(ttl=100, maxsize=2)
+    cache.set("a", 1)
+    cache.set("b", 2)
+    cache.set("a", 10)  # update, not a new key
+    assert cache.get("a") == 10
+    assert cache.get("b") == 2

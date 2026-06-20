@@ -12,9 +12,14 @@ class TTLCache:
     """
 
     def __init__(
-        self, ttl: float, *, timer: Callable[[], float] = time.monotonic
+        self,
+        ttl: float,
+        *,
+        maxsize: int = 1024,
+        timer: Callable[[], float] = time.monotonic,
     ) -> None:
         self._ttl = ttl
+        self._maxsize = maxsize
         self._timer = timer
         self._store: dict[str, tuple[float, Any]] = {}
 
@@ -29,5 +34,8 @@ class TTLCache:
         return value
 
     def set(self, key: str, value: Any, *, ttl: float | None = None) -> None:
+        if key not in self._store and len(self._store) >= self._maxsize:
+            # Evict the oldest entry (dicts preserve insertion order).
+            del self._store[next(iter(self._store))]
         expires_at = self._timer() + (self._ttl if ttl is None else ttl)
         self._store[key] = (expires_at, value)

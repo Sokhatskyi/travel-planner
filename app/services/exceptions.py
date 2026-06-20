@@ -23,8 +23,11 @@ class UnknownArtworkError(ServiceError):
 
 
 class DuplicatePlaceError(ServiceError):
-    def __init__(self, artwork_id: int) -> None:
-        super().__init__(f"artwork {artwork_id} is already in the project")
+    def __init__(self, artwork_id: int | None = None) -> None:
+        if artwork_id is None:
+            super().__init__("a place with this artwork is already in the project")
+        else:
+            super().__init__(f"artwork {artwork_id} is already in the project")
         self.artwork_id = artwork_id
 
 

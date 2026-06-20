@@ -14,6 +14,11 @@ async def test_search_requires_query(client):
     assert resp.status_code == 422
 
 
+async def test_search_query_too_long_422(client):
+    resp = await client.get(f"{BASE}/search", params={"q": "a" * 201})
+    assert resp.status_code == 422
+
+
 async def test_get_artwork_200(client):
     resp = await client.get(f"{BASE}/27992")
     assert resp.status_code == 200

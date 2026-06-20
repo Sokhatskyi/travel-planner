@@ -14,8 +14,9 @@ class ProjectRepository:
         return await self._session.get(Project, project_id)
 
     async def get_for_update(self, project_id: int) -> Project | None:
-        # Locks the project row so the add-place path can check the 10-place cap
-        # and insert atomically; the places collection is eager-loaded as usual.
+        # FOR UPDATE locks only the project row, so concurrent add-place writers
+        # serialize on it. The places collection then loads as a separate,
+        # unlocked SELECT — consistent precisely because writers are serialized.
         result = await self._session.execute(
             select(Project).where(Project.id == project_id).with_for_update()
         )
